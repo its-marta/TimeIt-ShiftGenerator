@@ -1,0 +1,134 @@
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand">
+      <h1>TimeIt · Generatore Turni</h1>
+      <span class="period-badge">3 settimane: {{ alignedRange() }}</span>
+    </div>
+
+    <div class="header-actions">
+      <div class="date-control">
+        <label for="start-date">Data Inizio</label>
+        <input
+          id="start-date"
+          type="date"
+          class="start-date-input"
+          [value]="startDateIso()"
+          (change)="onStartDateChange($event)"
+        />
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-generate"
+        (click)="generateSchedule()"
+      >
+        Genera Orario
+      </button>
+
+      @if (workingSchedule()) {
+        <button
+          type="button"
+          class="btn btn-save"
+          [class.has-pending]="hasUnsavedChanges()"
+          [disabled]="!hasUnsavedChanges()"
+          (click)="saveManualChanges()"
+        >
+          Salva modifiche
+        </button>
+
+        @if (hasUnsavedChanges()) {
+          <button
+            type="button"
+            class="btn btn-discard"
+            (click)="discardManualChanges()"
+          >
+            Annulla
+          </button>
+        }
+
+        <button
+          type="button"
+          class="btn btn-download"
+          [disabled]="hasUnsavedChanges()"
+          [title]="
+            hasUnsavedChanges()
+              ? 'Salva o annulla le modifiche prima di scaricare il PNG'
+              : 'Scarica immagine PNG dell\'orario'
+          "
+          (click)="downloadPng()"
+        >
+          Scarica
+        </button>
+      }
+    </div>
+  </header>
+
+  <section class="controls-panel">
+    <app-staff-legend
+      [staff]="staff()"
+      (addPerson)="onAddPerson()"
+      (removePerson)="onRemovePerson($event)"
+      (updateName)="onUpdateName($event)"
+      (updateColor)="onUpdateColor($event)"
+      (openUnavailability)="onOpenUnavailability($event)"
+    />
+
+    <div class="status-row">
+      @if (modificatoText(); as modText) {
+        <span class="modified-badge">{{ modText }}</span>
+      }
+      @if (hasUnsavedChanges()) {
+        <span class="unsaved-badge">
+          Modifiche manuali non salvate — premi "Salva modifiche" per confermare
+        </span>
+      }
+      @if (staffChangedNotice()) {
+        <span class="info-badge">
+          Personale aggiornato: premi "Genera Orario" per ridistribuire automaticamente i turni.
+        </span>
+      }
+    </div>
+  </section>
+
+  @if (workingSchedule(); as sched) {
+    @if (sched.warnings.length > 0) {
+      <div class="warnings-banner" role="status">
+        @for (warn of sched.warnings; track warn) {
+          <div>• {{ warn }}</div>
+        }
+      </div>
+    }
+
+    <main class="workspace-main">
+      <app-schedule-grid
+        [schedule]="sched"
+        [staff]="staff()"
+        [modificatoLabel]="modificatoText()"
+        (setAssignment)="onSetAssignment($event)"
+        (swapAssignments)="onSwapAssignments($event)"
+        (clearDay)="onClearDay($event)"
+      />
+    </main>
+  } @else {
+    <main class="empty-workspace">
+      <div class="empty-card">
+        <h2>Pronto a generare i turni delle prossime 3 settimane</h2>
+        <p>
+          Imposta la <strong>Data Inizio</strong> (verrà allineata al lunedì della settimana selezionata),
+          configura da 1 a 3 persone nella legenda e fai doppio click su un operatore per inserire eventuali assenze.
+          Infine premi <strong>Genera Orario</strong>.
+        </p>
+      </div>
+    </main>
+  }
+</div>
+
+@if (editingMember(); as member) {
+  <app-unavailability-modal
+    [member]="member"
+    [allStaff]="staff()"
+    [startDateIso]="startDateIso()"
+    (saveDates)="onSaveUnavailability($event)"
+    (cancel)="onCancelUnavailability()"
+  />
+}

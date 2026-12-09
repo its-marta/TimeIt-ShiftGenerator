@@ -1,0 +1,146 @@
+<div
+  class="modal-backdrop"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'Assenze di ' + member().name"
+  (click)="onBackdropClick($event)"
+>
+  <div class="modal-card">
+    <header class="modal-header">
+      <div class="modal-person">
+        <span
+          class="person-dot"
+          [style.background-color]="member().color"
+        ></span>
+        <div>
+          <h2>Assenze di {{ member().name || 'Operatore' }}</h2>
+          <p class="modal-subtitle">
+            Seleziona i giorni in cui NON può lavorare (massimo 1 persona assente per giorno).
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="close-btn"
+        (click)="cancel.emit()"
+        aria-label="Chiudi finestra"
+      >
+        ×
+      </button>
+    </header>
+
+    <div class="modal-body">
+      <div class="date-input-row">
+        <label class="field-label" for="absence-date-picker">
+          Inserisci data manualmente
+        </label>
+        <div class="picker-controls">
+          <input
+            id="absence-date-picker"
+            type="date"
+            class="date-input"
+            [value]="pickerDate()"
+            (input)="onPickerChange($event)"
+          />
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="!pickerDate()"
+            (click)="addPickedDate()"
+          >
+            Aggiungi data
+          </button>
+        </div>
+      </div>
+
+      @if (conflictMessage(); as msg) {
+        <div class="conflict-alert" role="alert">
+          {{ msg }}
+        </div>
+      }
+
+      <div class="calendar-section">
+        <div class="section-label">
+          Selezione rapida sulle 3 settimane ({{ skeleton().weeks[0].rangeLabel }} ·
+          {{ skeleton().weeks[2].rangeLabel }})
+        </div>
+        <div class="weeks-grid">
+          @for (week of skeleton().weeks; track week.weekIndex) {
+            <div class="week-row">
+              <span class="week-tag">S{{ week.weekIndex + 1 }}</span>
+              <div class="days-row">
+                @for (day of week.days; track day.dateIso) {
+                  @let owner = takenByOthers().get(day.dateIso);
+                  @let selected = isDateSelected(day.dateIso);
+                  <button
+                    type="button"
+                    class="day-chip"
+                    [class.selected]="selected"
+                    [class.locked]="!!owner"
+                    (click)="togglePeriodDate(day.dateIso)"
+                    [title]="
+                      owner
+                        ? 'Già presa da ' + owner.name
+                        : 'Seleziona/deseleziona ' + day.headerLabel
+                    "
+                  >
+                    <span class="day-chip-label">{{ day.headerLabel }}</span>
+                    @if (owner) {
+                      <span
+                        class="day-owner-badge"
+                        [style.border-color]="owner.color"
+                        [style.color]="owner.color"
+                      >
+                        {{ getOwnerLabel(owner) }}
+                      </span>
+                    } @else if (selected) {
+                      <span class="day-selected-badge">Assente</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="selected-list-section">
+        <div class="section-label">
+          Date in cui non c'è ({{ sortedDraftDates().length }})
+        </div>
+
+        @if (sortedDraftDates().length === 0) {
+          <p class="empty-dates">Nessuna assenza selezionata.</p>
+        } @else {
+          <ul class="dates-list">
+            @for (dateIso of sortedDraftDates(); track dateIso) {
+              <li class="date-item">
+                <span>{{ formatDateLabel(dateIso) }}</span>
+                @if (isDateOutsidePeriod(dateIso)) {
+                  <span class="outside-tag">fuori periodo</span>
+                }
+                <button
+                  type="button"
+                  class="remove-date-btn"
+                  (click)="removeDate(dateIso)"
+                  [attr.aria-label]="'Rimuovi ' + formatDateLabel(dateIso)"
+                >
+                  ×
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+
+    <footer class="modal-footer">
+      <button type="button" class="btn-ghost" (click)="cancel.emit()">
+        Annulla
+      </button>
+      <button type="button" class="btn-primary" (click)="onSave()">
+        Salva assenze
+      </button>
+    </footer>
+  </div>
+</div>

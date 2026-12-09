@@ -1,0 +1,170 @@
+<div class="grid-summary-strip">
+  @for (item of staffShiftSummary(); track item.member.id) {
+    <div class="summary-chip">
+      <span
+        class="summary-dot"
+        [style.background-color]="item.member.color"
+      ></span>
+      <span class="summary-name">{{ item.member.name || 'Operatore' }}:</span>
+      <strong>{{ item.total }} turni</strong>
+      <span class="summary-breakdown">({{ item.ones }}×1ª, {{ item.twos }}×2ª)</span>
+    </div>
+  }
+  <span class="edit-tip">Clicca su qualsiasi colonna del giorno per modificare il turno</span>
+</div>
+
+<div class="excel-canvas">
+  @for (week of schedule().weeks; track week.weekIndex) {
+    <div class="week-block">
+      <table class="excel-table" [attr.aria-label]="'Turni ' + week.rangeLabel">
+        <thead>
+          <tr class="row-days">
+            <th class="col-time col-range">{{ week.rangeLabel }}</th>
+            @for (day of week.days; track day.dateIso) {
+              <th
+                class="col-day-header"
+                [attr.colspan]="staff().length"
+              >
+                {{ day.headerLabel }}
+              </th>
+            }
+          </tr>
+          <tr class="row-staff">
+            <th class="col-time col-orario">ORARIO</th>
+            @for (day of week.days; track day.dateIso) {
+              @for (member of staff(); track member.id; let isLast = $last) {
+                <th
+                  class="col-staff-label"
+                  [class.day-end]="isLast"
+                  [title]="member.name"
+                >
+                  {{ getColLabel(member) }}
+                </th>
+              }
+            }
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (slot of timeSlots; track slot.label) {
+            <tr class="row-slot">
+              <th class="col-time col-slot-label">{{ slot.label }}</th>
+              @for (day of week.days; track day.dateIso) {
+                @for (member of staff(); track member.id; let isLast = $last) {
+                  @let active = isSlotColored(day, member.id, slot.isExtendedOnly);
+                  <td
+                    class="shift-cell editable-col-cell"
+                    [class.day-end]="isLast"
+                    [class.active-edit]="isActiveColumn(week.weekIndex, day.dayIndex, member.id)"
+                    [style.background-color]="active ? member.color : '#000000'"
+                    (click)="openEditor($event, week.weekIndex, day.dayIndex, member.id)"
+                    title="Clicca per modificare il turno di {{ member.name }} ({{ day.headerLabel }})"
+                  ></td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+
+        <tfoot>
+          <tr class="row-coverage">
+            <td class="col-time col-coverage-blank"></td>
+            @for (day of week.days; track day.dateIso) {
+              @for (member of staff(); track member.id; let isLast = $last) {
+                @let role = day.assignments[member.id];
+                <td
+                  class="coverage-cell editable-col-cell"
+                  [class.day-end]="isLast"
+                  [class.active-edit]="isActiveColumn(week.weekIndex, day.dayIndex, member.id)"
+                  (click)="openEditor($event, week.weekIndex, day.dayIndex, member.id)"
+                >
+                  {{ role ?? '' }}
+                </td>
+              }
+            }
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  }
+
+  @if (modificatoLabel(); as modLabel) {
+    <div class="canvas-modified-note">{{ modLabel }}</div>
+  }
+</div>
+
+@if (editorContext(); as ctx) {
+  <div
+    class="shift-editor-popover"
+    [style.top.px]="ctx.top"
+    [style.left.px]="ctx.left"
+    role="dialog"
+    aria-label="Modifica turno giornaliero"
+  >
+    <div class="popover-head">
+      <span
+        class="popover-dot"
+        [style.background-color]="ctx.member.color"
+      ></span>
+      <span class="popover-title">
+        {{ ctx.day.headerLabel }} · {{ ctx.member.name || 'Operatore' }}
+      </span>
+    </div>
+
+    @if (ctx.isMarkedUnavailable) {
+      <div class="popover-warning">
+        Attenzione: in questa data risultava assente.
+      </div>
+    }
+
+    <div class="popover-actions">
+      <button
+        type="button"
+        class="role-btn"
+        [class.selected]="ctx.currentRole === 1"
+        (click)="chooseRole(1)"
+      >
+        <span class="role-badge">1</span> Prima copertura
+      </button>
+      <button
+        type="button"
+        class="role-btn"
+        [class.selected]="ctx.currentRole === 2"
+        (click)="chooseRole(2)"
+      >
+        <span class="role-badge">2</span> Seconda copertura
+      </button>
+      <button
+        type="button"
+        class="role-btn"
+        [class.selected]="ctx.currentRole === null"
+        (click)="chooseRole(null)"
+      >
+        <span class="role-badge">—</span> Riposo (nessun turno)
+      </button>
+    </div>
+
+    @if (ctx.others.length > 0) {
+      <div class="popover-divider"></div>
+      <div class="popover-swaps">
+        @for (other of ctx.others; track other.id) {
+          <button
+            type="button"
+            class="swap-btn"
+            (click)="swapWith(other.id)"
+          >
+            ⇄ Scambia giorno con {{ other.name || 'Collega' }}
+            <span class="swap-role-tag">
+              ({{ ctx.day.assignments[other.id] ?? 'riposo' }})
+            </span>
+          </button>
+        }
+      </div>
+    }
+
+    <div class="popover-divider"></div>
+    <button type="button" class="clear-day-btn" (click)="clearEntireDay()">
+      Svuota tutta la giornata
+    </button>
+  </div>
+}

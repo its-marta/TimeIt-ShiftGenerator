@@ -1,0 +1,82 @@
+<section class="legend-bar" aria-label="Legenda del personale">
+  <div class="legend-header">
+    <span class="legend-title">Legenda del personale</span>
+    <span class="legend-hint">
+      Doppio click su una persona per impostare le date di assenza · Clicca sul quadratino per cambiare colore
+    </span>
+  </div>
+
+  <div class="legend-items">
+    @for (member of staff(); track member.id) {
+      <div
+        class="staff-card"
+        (dblclick)="onCardDoubleClick($event, member.id)"
+        title="Doppio click per gestire le date in cui non può lavorare"
+      >
+        <label
+          class="color-swatch"
+          [style.background-color]="member.color"
+          [attr.aria-label]="'Colore di ' + member.name"
+          title="Cambia colore turni"
+        >
+          <input
+            type="color"
+            class="color-input-hidden"
+            [value]="member.color"
+            (input)="onColorInput(member.id, $event)"
+          />
+        </label>
+
+        <input
+          type="text"
+          class="staff-name-input"
+          [value]="member.name"
+          maxlength="24"
+          placeholder="Nome..."
+          aria-label="Nome operatore"
+          (input)="onNameInput(member.id, $event)"
+        />
+
+        <button
+          type="button"
+          class="absence-pill"
+          [class.has-absences]="member.unavailableDates.length > 0"
+          (click)="openUnavailability.emit(member.id)"
+          title="Gestisci assenze (doppio click)"
+        >
+          @if (member.unavailableDates.length > 0) {
+            {{ member.unavailableDates.length }} assenz{{
+              member.unavailableDates.length === 1 ? 'a' : 'e'
+            }}
+          } @else {
+            Assenze
+          }
+        </button>
+
+        @if (staff().length > 1) {
+          <button
+            type="button"
+            class="remove-staff-btn"
+            (click)="removePerson.emit(member.id)"
+            [attr.aria-label]="'Rimuovi ' + member.name"
+            title="Rimuovi persona"
+          >
+            ×
+          </button>
+        }
+      </div>
+    }
+
+    @if (staff().length < maxStaff) {
+      <button
+        type="button"
+        class="add-staff-btn"
+        (click)="addPerson.emit()"
+        title="Aggiungi persona (max 3)"
+        aria-label="Aggiungi persona"
+      >
+        +
+      </button>
+    }
+  </div>
+</section>
